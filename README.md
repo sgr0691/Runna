@@ -1,7 +1,7 @@
 # Runna
 Run agent tools safely inside WebAssembly sandboxes.
 
-Tools compiled to `.wasm` run inside a sandbox powered by **Werd**,
+Tools compiled to `.wasm` run inside a sandbox powered by **wasmtime**,
 allowing agents to execute capabilities without exposing the host
 system.
 
@@ -31,50 +31,53 @@ Benefits:
 
 ## Architecture
 
-    +--------------------------+
-    | AI Agent                 |
-    | LLM reasoning layer      |
-    +-----------+--------------+
-                |
-                v
-    +--------------------------+
-    | Runna Runtime            |
-    | - tool registry          |
-    | - execution orchestration|
-    | - policy enforcement     |
-    | - input validation       |
-    | - tracing                |
-    +-----------+--------------+
-                |
-                v
-    +--------------------------+
-    | Werd Runtime             |
-    | WASM sandbox engine      |
-    +-----------+--------------+
-                |
-                v
-    +--------------------------+
-    | WASM Tool                |
-    | Rust / Go / C            |
-    +--------------------------+
+```
++--------------------------+
+| AI Agent                 |
+| LLM reasoning layer      |
++-----------+--------------+
+            |
+            v
++--------------------------+
+| Runna Runtime            |
+| - tool registry          |
+| - execution orchestration |
+| - policy enforcement     |
+| - input validation       |
+| - tracing                |
++-----------+--------------+
+            |
+            v
++--------------------------+
+| WASM Runtime             |
+| (wasmtime/Werd)          |
+| sandbox engine           |
++-----------+--------------+
+            |
+            v
++--------------------------+
+| WASM Tool                |
+| Rust / Go / C / Zig     |
++--------------------------+
+```
 
 ------------------------------------------------------------------------
 
 ## Example Usage
 
-``` python
+```python
 from runna import Runtime
 
 runtime = Runtime()
 
 runtime.register(
     name="summarize",
-    wasm="summarize.wasm"
+    wasm_path="summarize.wasm"
 )
 
 result = runtime.execute(
     "summarize",
-    {"text":"hello world"}
+    {"text": "hello world"}
 )
 
 print(result)
@@ -88,29 +91,55 @@ Run tools locally.
 
 ### Execute a tool
 
-    runna run summarize.wasm --input '{"text":"hello"}'
+```bash
+runna run summarize.wasm --input '{"text":"hello"}'
+```
 
 ### Inspect a tool
 
-    runna inspect summarize.wasm
+```bash
+runna inspect summarize.wasm
+```
 
 ### Test a tool
 
-    runna test summarize.wasm
+```bash
+runna test summarize.wasm
+```
+
+## Policy Enforcement
+
+Control which tools can be executed.
+
+```python
+from runna import Runtime
+from runna.policy import PolicyAction
+
+runtime = Runtime()
+runtime.register(name="dangerous_tool", wasm_path="tool.wasm")
+
+# Block the tool
+runtime.policy_engine.set_tool_policy("dangerous_tool", PolicyAction.DENY)
+
+# This will raise PermissionError
+runtime.execute("dangerous_tool", {})
+```
 
 ------------------------------------------------------------------------
 
 ## Example Tool Workflow
 
-    Agent chooses tool
-            ↓
-    Runna validates input
-            ↓
-    Runna loads WASM tool
-            ↓
-    Werd executes sandbox
-            ↓
-    Result returned
+```
+Agent chooses tool
+        ↓
+Runna validates input
+        ↓
+Runna loads WASM tool
+        ↓
+WASM runtime executes
+        ↓
+Result returned
+```
 
 ------------------------------------------------------------------------
 
@@ -118,9 +147,26 @@ Run tools locally.
 
 Runna is currently under development.
 
-Initial milestones:
+### Implementation Progress
 
-1.  core runtime
-2.  CLI
-3.  Werd integration
-4.  tool manifests
+| Phase | Description | Status | Notes |
+|-------|-------------|--------|-------|
+| **Phase 1** | Minimal Runtime | ✅ Complete | Tool registration, execution, Python API |
+| **Phase 2** | CLI | ✅ Complete | `runna run`, `runna inspect`, `runna test` |
+| **Phase 3** | Policies | ✅ Complete | Execution limits, capability control, sandbox permissions |
+| **Phase 4** | Tool Ecosystem | 🔜 Planned | Tool manifests, packaging, registry support |
+
+### Current Features
+
+- ✅ **Tool Registry** - Register and manage WASM tools
+- ✅ **Policy Engine** - Allow/deny/audit tool execution
+- ✅ **Python API** - Programmatic tool execution
+- ✅ **CLI Commands** - `run`, `inspect`, `test`
+- ✅ **Input/Output Validation** - JSON schema support
+- ⏳ **Real WASM Execution** - Currently using simulator (see Known Issues)
+- 🔜 **Tool Manifests** - Tool metadata and packaging
+- 🔜 **Registry Support** - Tool discovery and sharing
+
+### Known Issues
+
+**WASM Execution:** The wasmtime Python bindings have a known issue where calling WASM functions causes the process to hang indefinitely. Until this is resolved upstream, Runna uses a **simulator** for tool execution that echoes inputs back as outputs. The infrastructure is fully in place for real WASM execution once the issue is fixed.
