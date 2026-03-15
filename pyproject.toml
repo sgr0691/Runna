@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "runna"
+version = "0.1.0"
+description = "Secure Tool Execution Runtime for AI Agents"
+readme = "README.md"
+license = "MIT"
+authors = [
+    {name = "Sergio", email = "sergio@example.com"}
+]
+requires-python = ">=3.8"
+dependencies = [
+    "pydantic>=1.8",
+    "wasmtime>=12.0",
+    "click>=8.0",
+    "typing_extensions>=4.0"
+]
+
+[project.urls]
+Homepage = "https://github.com/sergio/runna"
+Documentation = "https://github.com/sergio/runna/docs"
+Repository = "https://github.com/sergio/runna"
+
+[project.scripts]
+runna = "runna.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
