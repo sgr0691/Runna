@@ -1,18 +1,14 @@
-"""
-WASM executor for Runna runtime.
-"""
+"""WASM executor for Runna runtime."""
 
-import json
+from __future__ import annotations
+
+import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 
 class WasmExecutor:
-    """Executor for WASM modules (simplified version)."""
-
-    def __init__(self):
-        # Simple executor that simulates WASM execution for testing
-        pass
+    """Executor for WASM modules (simulated execution for now)."""
 
     def execute(
         self,
@@ -21,22 +17,20 @@ class WasmExecutor:
         timeout_ms: Optional[int] = None,
         max_memory_mb: Optional[int] = None,
     ) -> Any:
-        """
-        Execute a WASM module with the given input (simulated).
+        """Execute a WASM module with the given input (simulated)."""
+        del max_memory_mb  # placeholder until real engine supports memory limits
 
-        Args:
-            wasm_path: Path to the WASM module
-            input_data: Input data (will be JSON-encoded)
-            timeout_ms: Execution timeout in milliseconds
-            max_memory_mb: Maximum memory in MB
+        if not os.path.exists(wasm_path):
+            raise FileNotFoundError(f"WASM module not found: {wasm_path}")
 
-        Returns:
-            The output from the WASM module (parsed as JSON)
-        """
-        # Simulate WASM execution by echoing the input back
-        # This is a workaround for the wasmtime hanging issue
-        time.sleep(0.01)  # Simulate some processing time
+        if timeout_ms is not None and timeout_ms <= 0:
+            raise ValueError("timeout_ms must be greater than 0")
 
-        # For echo.wasm, just return the input as output
-        # In a real implementation, this would execute the WASM module
+        simulated_execution_ms = 10
+        if timeout_ms is not None and timeout_ms < simulated_execution_ms:
+            raise TimeoutError(
+                f"Execution exceeded timeout of {timeout_ms}ms for module {wasm_path}"
+            )
+
+        time.sleep(simulated_execution_ms / 1000)
         return input_data

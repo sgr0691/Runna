@@ -1,25 +1,25 @@
-"""
-Tests for the Runna runtime.
-"""
+"""Tests for the Runna runtime."""
 
-import json
-import tempfile
 import os
-from runna.runtime import Runtime
+import tempfile
+
+import pytest
+
 from runna.policy import PolicyAction
+from runna.runtime import Runtime
+
+
+def _temp_wasm_path() -> str:
+    with tempfile.NamedTemporaryFile(suffix=".wasm", delete=False) as f:
+        f.write(b"\x00\x61\x73\x6d")
+        return f.name
 
 
 def test_runtime_register_and_execute():
-    """Test registering and executing a tool."""
     runtime = Runtime()
-
-    # Create a temporary WASM file (we won't actually execute it due to simulator)
-    with tempfile.NamedTemporaryFile(suffix=".wasm", delete=False) as f:
-        f.write(b"\x00\x61\x73\x6d")  # Minimal WASM header
-        wasm_path = f.name
+    wasm_path = _temp_wasm_path()
 
     try:
-        # Register a tool
         runtime.register(
             name="test_tool",
             wasm_path=wasm_path,
@@ -27,72 +27,62 @@ def test_runtime_register_and_execute():
             output_schema={"type": "object"},
         )
 
-        # Execute the tool
         input_data = {"hello": "world"}
         result = runtime.execute("test_tool", input_data)
-
-        # With our simulator, we expect the input to be echoed back
         assert result == input_data
-
     finally:
         os.unlink(wasm_path)
 
 
 def test_runtime_execute_direct():
-    """Test direct execution of a WASM module."""
     runtime = Runtime()
-
-    # Create a temporary WASM file
-    with tempfile.NamedTemporaryFile(suffix=".wasm", delete=False) as f:
-        f.write(b"\x00\x61\x73\x6d")  # Minimal WASM header
-        wasm_path = f.name
+    wasm_path = _temp_wasm_path()
 
     try:
-        # Execute the tool directly
         input_data = {"test": 123}
         result = runtime.execute_direct(wasm_path, input_data)
-
-        # With our simulator, we expect the input to be echoed back
         assert result == input_data
-
     finally:
         os.unlink(wasm_path)
 
 
 def test_runtime_policy_deny():
-    """Test that a tool can be denied by policy."""
     runtime = Runtime()
-
-    # Create a temporary WASM file
-    with tempfile.NamedTemporaryFile(suffix=".wasm", delete=False) as f:
-        f.write(b"\x00\x61\x73\x6d")  # Minimal WASM header
-        wasm_path = f.name
+    wasm_path = _temp_wasm_path()
 
     try:
-        # Register a tool
         runtime.register(name="blocked_tool", wasm_path=wasm_path)
-
-        # Deny the tool via policy
         runtime.policy_engine.set_tool_policy("blocked_tool", PolicyAction.DENY)
 
-        # Debug: Check if policy was set correctly
-        policy = runtime.policy_engine.get_tool_policy("blocked_tool")
-        print(f"Policy for blocked_tool: {policy}")
-        print(f"Is allowed: {runtime.policy_engine.check_tool_allowed('blocked_tool')}")
-
-        # Attempt to execute the tool should raise PermissionError
-        try:
+        with pytest.raises(PermissionError):
             runtime.execute("blocked_tool", {})
-            assert False, "Expected PermissionError"
-        except PermissionError:
-            pass  # Expected
-
     finally:
         os.unlink(wasm_path)
 
 
-if __name__ == "__main__":
-    test_runtime_register_and_execute()
-    test_runtime_execute_direct()
-    test_runtime_policy_deny()
-    print("All tests passed!")
+def test_runtime_timeout():
+    runtime = Runtime()
+    wasm_path = _temp_wasm_path()
+
+    try:
+        runtime.register(name="slow_tool", wasm_path=wasm_path)
+        with pytest.raises(TimeoutError):
+            runtime.execute("slow_tool", {}, timeout_ms=1)
+    finally:
+        os.unlink(wasm_path)
+
+
+def test_runtime_trace_capture():
+    runtime = Runtime()
+    wasm_path = _temp_wasm_path()
+
+    try:
+        runtime.register(name="traced_tool", wasm_path=wasm_path)
+        runtime.execute("traced_tool", {"ok": True}, trace=True)
+
+        traces = runtime.traces()
+        assert len(traces) == 1
+        assert traces[0]["tool_name"] == "traced_tool"
+        assert traces[0]["status"] == "success"
+    finally:
+        os.unlink(wasm_path)
