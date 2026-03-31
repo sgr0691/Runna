@@ -107,6 +107,26 @@ runna inspect summarize.wasm
 runna test summarize.wasm
 ```
 
+
+## Adapter Layer
+
+Plug Runna into any framework by wrapping tools with the adapter:
+
+```python
+from runna import Runtime, RunnaToolAdapter
+
+runtime = Runtime()
+runtime.register("summarize", "summarize.wasm")
+
+adapter = RunnaToolAdapter(runtime=runtime, tool_name="summarize")
+result = adapter.execute({"text": "hello"})
+```
+
+## Tracing
+
+Use `trace=True` in the Python API or `--trace` in the CLI to emit execution metadata
+(id, duration, timeout and memory settings).
+
 ## Policy Enforcement
 
 Control which tools can be executed.
@@ -151,10 +171,12 @@ Runna is currently under development.
 
 | Phase | Description | Status | Notes |
 |-------|-------------|--------|-------|
-| **Phase 1** | Minimal Runtime | ✅ Complete | Tool registration, execution, Python API |
+| **Phase 1** | Core Runtime | ✅ Complete | Tool registration, execution, Python API |
 | **Phase 2** | CLI | ✅ Complete | `runna run`, `runna inspect`, `runna test` |
-| **Phase 3** | Policies | ✅ Complete | Execution limits, capability control, sandbox permissions |
-| **Phase 4** | Tool Ecosystem | 🔜 Planned | Tool manifests, packaging, registry support |
+| **Phase 3** | Adapter Layer | ✅ Complete | Generic framework adapter + runtime routing |
+| **Phase 4** | Observability | ✅ Complete | Optional execution traces from API + CLI |
+| **Phase 5** | Policies | ✅ Complete | Execution limits, capability control, sandbox permissions |
+| **Phase 6** | Tool Ecosystem | 🔜 Planned | Tool manifests, packaging, registry support |
 
 ### Current Features
 
